@@ -35,6 +35,7 @@ _last_request_error: Optional[Exception] = None
 @dataclass
 class Video:
     """Represents a video from the viral.app API."""
+
     platform: str
     platform_video_id: str
     account_username: str
@@ -56,6 +57,7 @@ class Video:
 @dataclass
 class VideoWithViews:
     """Represents a video with its 14-day views data."""
+
     video: Video
     views_after_14_days: Optional[int]
 
@@ -79,7 +81,9 @@ def _request_json(url: str, api_key: str, max_retries: int = 5) -> Optional[Any]
     _last_request_error = None
     while True:
         attempt += 1
-        req: urllib.request.Request = urllib.request.Request(url, headers=headers, method="GET")
+        req: urllib.request.Request = urllib.request.Request(
+            url, headers=headers, method="GET"
+        )
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data: str = resp.read().decode("utf-8")
@@ -196,14 +200,22 @@ def _get_views_after_14_days(
         return None
 
     if not isinstance(history_payload, list):
-        _log_error(errors_log_path, platform, platform_video_id, "N/A", "history payload not a list")
+        _log_error(
+            errors_log_path,
+            platform,
+            platform_video_id,
+            "N/A",
+            "history payload not a list",
+        )
         return None
 
     for entry in history_payload:
         date_str: Optional[str] = entry.get("date") if isinstance(entry, dict) else None
         entry_date: Optional[dt.date] = _parse_date(date_str)
         if entry_date and entry_date >= target_date:
-            view_count: Any = entry.get("viewCount") if isinstance(entry, dict) else None
+            view_count: Any = (
+                entry.get("viewCount") if isinstance(entry, dict) else None
+            )
             return view_count if isinstance(view_count, int) else None
     return None
 
@@ -216,34 +228,36 @@ def _error_status(err: Optional[Exception]) -> str:
     return "N/A"
 
 
-def _log_error(path: str, platform: str, platform_video_id: str, status: str, message: str) -> None:
+def _log_error(
+    path: str, platform: str, platform_video_id: str, status: str, message: str
+) -> None:
     line = f"{platform},{platform_video_id},{status},{message}\n"
     with open(path, "a", encoding="utf-8") as f:
         f.write(line)
 
 
-def _log_fetch_error(path: str, endpoint: str, page: int, status: str, message: str) -> None:
+def _log_fetch_error(
+    path: str, endpoint: str, page: int, status: str, message: str
+) -> None:
     line = f"{endpoint},{page},{status},{message}\n"
     with open(path, "a", encoding="utf-8") as f:
         f.write(line)
 
 
-def fetch_video_data(
-    api_key: str, errors_log_path: str
-) -> List[VideoWithViews]:
+def fetch_video_data(api_key: str, errors_log_path: str) -> List[VideoWithViews]:
     """
     Fetch all videos and their 14-day views data from the API.
-    
+
     Args:
         api_key: API key for authentication
         errors_log_path: Path to log errors
-        
+
     Returns:
         List of VideoWithViews containing video data and 14-day views
     """
     videos: List[Video] = _fetch_all_videos(api_key, errors_log_path)
     videos_with_views: List[VideoWithViews] = []
-    
+
     for video in videos:
         published_date: Optional[dt.date] = _parse_date(video.published_date)
         views_after_14: Optional[int] = _get_views_after_14_days(
@@ -256,7 +270,7 @@ def fetch_video_data(
         videos_with_views.append(
             VideoWithViews(video=video, views_after_14_days=views_after_14)
         )
-    
+
     return videos_with_views
 
 
@@ -267,7 +281,7 @@ def write_videos_to_csv(
 ) -> None:
     """
     Write video data to CSV file.
-    
+
     Args:
         videos_with_views: List of videos with their 14-day views data
         output_path: Path to output CSV file
@@ -290,7 +304,9 @@ def write_videos_to_csv(
                 "video posted": "Yes" if video.published_at else "No",
                 "platform": video.platform,
                 "checking date": checking_date,
-                "views (after 14 days)": "" if views_after_14 is None else views_after_14,
+                "views (after 14 days)": ""
+                if views_after_14 is None
+                else views_after_14,
             }
             writer.writerow(row)
 
@@ -301,9 +317,7 @@ def main() -> int:
     errors_log_path: str = os.path.join(os.getcwd(), "errors.log")
     output_path: str = os.path.join(os.getcwd(), "viral_tracked_videos_day14.csv")
 
-    videos_with_views: List[VideoWithViews] = fetch_video_data(
-        api_key, errors_log_path
-    )
+    videos_with_views: List[VideoWithViews] = fetch_video_data(api_key, errors_log_path)
     write_videos_to_csv(videos_with_views, output_path, checking_date)
 
     return 0
