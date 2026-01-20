@@ -53,6 +53,13 @@ class Video:
         )
 
 
+@dataclass
+class VideoWithViews:
+    """Represents a video with its 14-day views data."""
+    video: Video
+    views_after_14_days: Optional[int]
+
+
 def _today_date_str() -> str:
     return dt.date.today().strftime("%Y-%m-%d")
 
@@ -221,44 +228,83 @@ def _log_fetch_error(path: str, endpoint: str, page: int, status: str, message: 
         f.write(line)
 
 
-def main() -> int:
-    api_key: str = _read_api_key()
-    checking_date: str = _today_date_str()
-    errors_log_path: str = os.path.join(os.getcwd(), "errors.log")
-
+def fetch_video_data(
+    api_key: str, errors_log_path: str
+) -> List[VideoWithViews]:
+    """
+    Fetch all videos and their 14-day views data from the API.
+    
+    Args:
+        api_key: API key for authentication
+        errors_log_path: Path to log errors
+        
+    Returns:
+        List of VideoWithViews containing video data and 14-day views
+    """
     videos: List[Video] = _fetch_all_videos(api_key, errors_log_path)
+    videos_with_views: List[VideoWithViews] = []
+    
+    for video in videos:
+        published_date: Optional[dt.date] = _parse_date(video.published_date)
+        views_after_14: Optional[int] = _get_views_after_14_days(
+            api_key,
+            video.platform,
+            video.platform_video_id,
+            published_date,
+            errors_log_path,
+        )
+        videos_with_views.append(
+            VideoWithViews(video=video, views_after_14_days=views_after_14)
+        )
+    
+    return videos_with_views
 
-    output_path: str = os.path.join(os.getcwd(), "viral_tracked_videos_day14.csv")
+
+def write_videos_to_csv(
+    videos_with_views: List[VideoWithViews],
+    output_path: str,
+    checking_date: str,
+) -> None:
+    """
+    Write video data to CSV file.
+    
+    Args:
+        videos_with_views: List of videos with their 14-day views data
+        output_path: Path to output CSV file
+        checking_date: Date string for the checking date column
+    """
     with open(output_path, "w", encoding="utf-8", newline="") as csvfile:
         writer: csv.DictWriter = csv.DictWriter(csvfile, fieldnames=CSV_HEADERS)
         writer.writeheader()
 
-        for video in videos:
-            platform: str = video.platform
-            platform_video_id: str = video.platform_video_id
-            account_username: str = video.account_username
-            published_date_str: Optional[str] = video.published_date
-            published_at: Optional[str] = video.published_at
-
-            published_date: Optional[dt.date] = _parse_date(published_date_str)
-            views_after_14: Optional[int] = _get_views_after_14_days(
-                api_key,
-                platform,
-                platform_video_id,
-                published_date,
-                errors_log_path,
-            )
+        for video_with_views in videos_with_views:
+            video: Video = video_with_views.video
+            views_after_14: Optional[int] = video_with_views.views_after_14_days
 
             row: Dict[str, Any] = {
-                "post date": published_date_str or "",
-                "name": account_username,
-                "Video": _video_url(platform, account_username, platform_video_id),
-                "video posted": "Yes" if published_at else "No",
-                "platform": platform,
+                "post date": video.published_date or "",
+                "name": video.account_username,
+                "Video": _video_url(
+                    video.platform, video.account_username, video.platform_video_id
+                ),
+                "video posted": "Yes" if video.published_at else "No",
+                "platform": video.platform,
                 "checking date": checking_date,
                 "views (after 14 days)": "" if views_after_14 is None else views_after_14,
             }
             writer.writerow(row)
+
+
+def main() -> int:
+    api_key: str = _read_api_key()
+    checking_date: str = _today_date_str()
+    errors_log_path: str = os.path.join(os.getcwd(), "errors.log")
+    output_path: str = os.path.join(os.getcwd(), "viral_tracked_videos_day14.csv")
+
+    videos_with_views: List[VideoWithViews] = fetch_video_data(
+        api_key, errors_log_path
+    )
+    write_videos_to_csv(videos_with_views, output_path, checking_date)
 
     return 0
 
