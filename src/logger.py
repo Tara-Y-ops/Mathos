@@ -1,3 +1,5 @@
+"""Logger module for viral video tracking."""
+
 import datetime
 import logging
 import os
@@ -11,11 +13,12 @@ class LogManager:
         self.logger = logging.getLogger(framework)
         self.logger.setLevel(logging.DEBUG)
 
-        # Get project root directory (where logger.py is located)
-        project_root = os.path.dirname(os.path.abspath(__file__))
+        # Get project root directory (parent of src directory)
+        src_dir = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(src_dir)
         log_dir = os.path.join(project_root, "logs")
         os.makedirs(log_dir, exist_ok=True)
-        
+
         cur_time = datetime.datetime.now().strftime("%Y%m%d")
         log_file = os.path.join(log_dir, f"{cur_time}.log")
 
@@ -25,7 +28,7 @@ class LogManager:
         file_handler.setLevel(logging.DEBUG)
 
         formatter = logging.Formatter(
-            "%(asctime)s | %(levelname)s | %(name)s:%(funcName)s:%(lineno)d - %(message)s",  # noqa
+            "%(asctime)s | %(levelname)s | %(name)s:%(funcName)s:%(lineno)d - %(message)s",
             "%Y-%m-%d %H:%M:%S",
         )
         file_handler.setFormatter(formatter)
